@@ -28,6 +28,25 @@ def verificar(clave: str, guardado: str) -> bool:
         return False
     calc = hashlib.pbkdf2_hmac("sha256", clave.encode(), bytes.fromhex(sal), int(it)).hex()
     return hmac.compare_digest(calc, h)
+# ---------- bloqueo por intentos fallidos (TS-49) ----------
+
+MAX_INTENTOS = 5
+MINUTOS_BLOQUEO = 15
+
+
+def intentos_fallidos(con: sqlite3.Connection, usuario: str) -> int:
+    return con.execute(
+        """SELECT COUNT(*) FROM auditoria
+           WHERE usuario = ? AND accion = 'Ingreso fallido'
+             AND fecha >= datetime('now', 'localtime', ?)
+             AND fecha > COALESCE(
+                 (SELECT MAX(fecha) FROM auditoria WHERE usuario = ? AND accion = 'Ingreso'), '')""",
+        (usuario, f"-{MINUTOS_BLOQUEO} minutes", usuario),
+    ).fetchone()[0]
+
+
+def esta_bloqueado(con: sqlite3.Connection, usuario: str) -> bool:
+    return intentos_fallidos(con, usuario) >= MAX_INTENTOS
 
 
 CLAVE_JWT = os.environ.get("SATDE_JWT_SECRET", secrets.token_hex(32))

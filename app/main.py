@@ -97,9 +97,15 @@ def login_form(request: Request):
 
 @app.post("/login/", include_in_schema=False)
 def login(request: Request, usuario: str = Form(...), clave: str = Form(...), con=Depends(get_db)):
-    fila = con.execute("SELECT * FROM usuarios WHERE usuario = ? AND activo = 1", (usuario.strip(),)).fetchone()
+    nombre = usuario.strip()
+    if auth.esta_bloqueado(con, nombre):
+        auditar(con, nombre or "?", "Ingreso bloqueado")
+        con.commit()
+        return render(request, "login.html", usuario_txt=usuario,
+                      error=f"Demasiados intentos fallidos. Intente de nuevo en {auth.MINUTOS_BLOQUEO} minutos.")
+    fila = con.execute("SELECT * FROM usuarios WHERE usuario = ? AND activo = 1", (nombre,)).fetchone()
     if not fila or not auth.verificar(clave, fila["hash"]):
-        auditar(con, usuario.strip() or "?", "Ingreso fallido")
+        auditar(con, nombre or "?", "Ingreso fallido")
         con.commit()
         return render(request, "login.html", error="Usuario o contraseña incorrectos.", usuario_txt=usuario)
     request.session.clear()

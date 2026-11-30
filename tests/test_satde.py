@@ -334,3 +334,29 @@ def test_filtro_por_grupo(cliente):
     assert r.status_code == 200
     assert "<td>6-A</td>" in r.text
     assert "<td>5-A</td>" not in r.text
+    
+# ---------- intentos fallidos de acceso (TS-49) ----------
+
+def test_bloqueo_tras_intentos_fallidos(cliente):
+    ingresar(cliente, "admin", "Admin2026!")
+    crear_usuario(cliente, usuario="prueba.bloqueo")
+    cliente.get("/logout/")
+    for _ in range(5):
+        ingresar(cliente, "prueba.bloqueo", "clave-equivocada")
+    r = ingresar(cliente, "prueba.bloqueo", "Clave2026!")
+    assert "Demasiados intentos fallidos" in r.text
+    assert r.url.path != "/dashboard"
+
+
+def test_ingreso_correcto_reinicia_contador(cliente):
+    ingresar(cliente, "admin", "Admin2026!")
+    crear_usuario(cliente, usuario="prueba.reinicio")
+    cliente.get("/logout/")
+    for _ in range(4):
+        ingresar(cliente, "prueba.reinicio", "clave-equivocada")
+    ingresar(cliente, "prueba.reinicio", "Clave2026!")
+    cliente.get("/logout/")
+    for _ in range(4):
+        ingresar(cliente, "prueba.reinicio", "clave-equivocada")
+    r = ingresar(cliente, "prueba.reinicio", "Clave2026!")
+    assert r.url.path == "/dashboard"

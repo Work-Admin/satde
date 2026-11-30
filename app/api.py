@@ -203,9 +203,15 @@ async def upload(archivo: UploadFile = File(...), u=Depends(puede_editar), con: 
 
 @router.post("/token", summary="Obtener token JWT (para programas externos)")
 def obtener_token(form: OAuth2PasswordRequestForm = Depends(), con: sqlite3.Connection = Depends(get_db)):
+    if auth.esta_bloqueado(con, form.username):
+        auditar(con, form.username or "?", "Ingreso bloqueado", "API")
+        con.commit()
+        raise HTTPException(429, f"Demasiados intentos fallidos. Intente en {auth.MINUTOS_BLOQUEO} minutos.")
     fila = con.execute("SELECT * FROM usuarios WHERE usuario = ? AND activo = 1",
                        (form.username,)).fetchone()
     if not fila or not auth.verificar(form.password, fila["hash"]):
+        auditar(con, form.username or "?", "Ingreso fallido", "API")
+        con.commit()
         raise HTTPException(401, "Usuario o contraseña incorrectos",
                             headers={"WWW-Authenticate": "Bearer"})
     auditar(con, fila["usuario"], "Token API emitido", f"vence en {auth.MINUTOS_TOKEN} min")
