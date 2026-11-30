@@ -403,6 +403,7 @@ def indicadores_asistencia(con, grupo: str = "") -> dict:
         """SELECT g.nombre, g.grado,
                   COUNT(e.id) AS estudiantes,
                   ROUND(AVG(e.porcentaje_inasistencia), 1) AS promedio,
+                  ROUND(100 - AVG(e.porcentaje_inasistencia), 1) AS asistencia,
                   COALESCE(SUM(e.porcentaje_inasistencia >= ?), 0) AS criticos,
                   COALESCE(SUM(e.porcentaje_inasistencia >= ? AND e.porcentaje_inasistencia < ?), 0) AS observacion
            FROM grupos g
@@ -418,7 +419,9 @@ def indicadores_asistencia(con, grupo: str = "") -> dict:
     if existe:
         filas = con.execute(
             """SELECT e.id, e.apellidos || ' ' || e.nombres AS estudiante,
-                      e.porcentaje_inasistencia AS inasistencia, e.nivel
+                      e.porcentaje_inasistencia AS inasistencia,
+                      ROUND(100 - e.porcentaje_inasistencia, 1) AS asistencia,
+                      e.nivel
                FROM estudiantes e
                JOIN grupos g ON g.id = e.grupo_id
                WHERE g.nombre = ? AND e.estado = 'Activo'
