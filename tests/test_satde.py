@@ -1,4 +1,5 @@
 """Pruebas automáticas de SATDE. Ejecutar desde la raíz del proyecto:  python -m pytest -v"""
+import io
 import os
 import re
 import tempfile
@@ -7,7 +8,7 @@ os.environ["SATDE_DB"] = os.path.join(tempfile.mkdtemp(), "satde_pruebas.db")
 
 import pytest
 from fastapi.testclient import TestClient
-
+from openpyxl import load_workbook
 from app import auth
 from app import riesgo
 from app.main import app
@@ -379,4 +380,24 @@ def test_dashboard_admin_avisa_intentos(cliente):
 def test_orientadora_no_ve_seguridad(cliente):
     ingresar(cliente, "orientadora", "Orienta2026!")
     r = cliente.get("/seguridad/intentos/", follow_redirects=False)
+    assert r.status_code == 303
+    
+# ---------- listado crítico (TS-51) ----------
+
+def test_listado_critico_solo_riesgo_alto(cliente):
+    ingresar(cliente, "orientadora", "Orienta2026!")
+    r = cliente.get("/seguimiento/criticos.xlsx")
+    assert r.status_code == 200
+    hoja = load_workbook(io.BytesIO(r.content)).active
+    encabezados = [c.value for c in hoja[1]]
+    assert "Seguimiento" in encabezados
+    col = encabezados.index("Puntaje")
+    puntajes = [fila[col] for fila in hoja.iter_rows(min_row=2, values_only=True)]
+    assert puntajes
+    assert all(p >= riesgo.UMBRAL_ALTO for p in puntajes)
+
+
+def test_docente_no_descarga_listado_critico(cliente):
+    ingresar(cliente, "docente", "Docente2026!")
+    r = cliente.get("/seguimiento/criticos.xlsx", follow_redirects=False)
     assert r.status_code == 303

@@ -2,6 +2,9 @@
 {% include "header.html" %}
 
 <h1>Alertas nuevas ({{ filas | length }})</h1>
+{% if usuario.rol != 'docente' %}
+<p><a class="boton principal" href="/seguimiento/criticos.xlsx">Descargar listado de riesgo alto (Excel)</a></p>
+{% endif %}
 <p class="sub">Se generan automáticamente cuando un estudiante activo llega a riesgo alto ({{ umbral }} puntos o más).
   Solo el orientador puede abrir un caso o descartar la alerta.</p>
 

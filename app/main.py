@@ -342,6 +342,17 @@ def alertas(request: Request, u=Depends(usuario_actual), con=Depends(get_db)):
     ).fetchall()
     return render(request, "alertas.html", u, con=con, filas=filas, umbral=riesgo.UMBRAL_ALTO)
 
+@app.get("/seguimiento/criticos.xlsx", include_in_schema=False)
+def listado_criticos(u=Depends(puede_editar), con=Depends(get_db)):
+    contenido, cantidad = servicios.listado_criticos_xlsx(con)
+    auditar(con, u["usuario"], "Exportó listado crítico", f"{cantidad} estudiantes")
+    con.commit()
+    nombre = f"listado_critico_{date.today().isoformat()}.xlsx"
+    return Response(
+        content=contenido,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={nombre}"},
+    )
 
 @app.post("/seguimiento/alertas/{alerta_id}/abrir", include_in_schema=False)
 def abrir_caso(request: Request, alerta_id: int, u=Depends(solo_orientador), con=Depends(get_db)):

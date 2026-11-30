@@ -301,3 +301,31 @@ def obtener_datos_pdf(con, where, parametros):
     buffer.seek(0)
 
     return buffer.read()
+# ---------- listado de estudiantes en estado crítico (TS-51) ----------
+
+def listado_criticos_xlsx(con) -> tuple[bytes, int]:
+    query = """
+        SELECT e.documento AS "Documento",
+               e.apellidos || ' ' || e.nombres AS "Estudiante",
+               g.nombre AS "Grupo",
+               e.puntaje AS "Puntaje",
+               e.porcentaje_inasistencia AS "Inasistencia (%)",
+               e.areas_perdidas AS "Áreas perdidas",
+               COALESCE(
+                   (SELECT 'Caso abierto #' || c.id FROM casos c
+                     WHERE c.estudiante_id = e.id AND c.estado = 'Abierto' LIMIT 1),
+                   (SELECT 'Alerta sin atender' FROM alertas a
+                     WHERE a.estudiante_id = e.id AND a.estado = 'Nueva' LIMIT 1),
+                   'Sin alerta') AS "Seguimiento",
+               e.acudiente_nombre AS "Acudiente",
+               e.acudiente_telefono AS "Teléfono acudiente"
+        FROM estudiantes e
+        JOIN grupos g ON g.id = e.grupo_id
+        WHERE e.estado = 'Activo' AND e.nivel = 'ALTO'
+        ORDER BY e.puntaje DESC
+    """
+    df = pd.read_sql_query(query, con)
+    salida = io.BytesIO()
+    with pd.ExcelWriter(salida, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="Riesgo alto")
+    return salida.getvalue(), len(df)
