@@ -546,3 +546,7 @@ def frecuencia_uso(request: Request, dias: int = 30, U=Depends(solo_admin), con=
     datos = servicios.frecuencia_uso(con, dias)
     return render(request, "uso.html", U, con=con, dias=dias, periodos=servicios.PERIODOS_USO, **datos)
 
+@app.get("/asistencia/", response_class=HTMLResponse, include_in_schema=False)
+def asistencia(request: Request, grupo: str = "", u=Depends(usuario_actual), con=Depends(get_db)):
+    datos = servicios.indicadores_asistencia(con, grupo)
+    return render(request, "asistencia.html", u, con=con, **datos)

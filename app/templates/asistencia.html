@@ -1,0 +1,57 @@
+{% set titulo = "Asistencia" %}
+{% include "header.html" %}
+
+{% set colores = {"Crítica": "#b3261e", "En observación": "#a86400", "Normal": "#2e7d32"} %}
+
+<h1>Indicadores de asistencia</h1>
+<p>Inasistencia de los estudiantes activos. Haga clic en un grupo para ver el detalle.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Grupo</th>
+      <th>Estudiantes</th>
+      <th>Inasistencia promedio</th>
+      <th>En observación ({{ observacion }} % a {{ critica }} %)</th>
+      <th>Crítica ({{ critica }} % o más)</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for g in grupos %}
+    <tr data-grupo="{{ g.nombre }}" data-criticos="{{ g.criticos }}">
+      <td><a href="?grupo={{ g.nombre | urlencode }}">{{ g.nombre }}</a></td>
+      <td>{{ g.estudiantes }}</td>
+      <td>{{ "%.1f %%" | format(g.promedio) if g.promedio is not none else "—" }}</td>
+      <td>{{ g.observacion }}</td>
+      <td>{{ g.criticos }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if grupo %}
+  {% if existe %}
+    <h2>Grupo {{ grupo }}</h2>
+    {% if detalle %}
+    <table>
+      <thead><tr><th>Estudiante</th><th>Inasistencia</th><th>Banda</th><th>Nivel de riesgo</th></tr></thead>
+      <tbody>
+      {% for f in detalle %}
+        <tr data-inasistencia="{{ f.inasistencia }}">
+          <td><a href="/estudiantes/{{ f.id }}/">{{ f.estudiante }}</a></td>
+          <td>{{ f.inasistencia }} %</td>
+          <td style="color: {{ colores[f.banda] }}; font-weight: 600;">{{ f.banda }}</td>
+          <td>{{ f.nivel }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>Este grupo no tiene estudiantes activos.</p>
+    {% endif %}
+  {% else %}
+    <p class="error">El grupo no existe.</p>
+  {% endif %}
+{% endif %}
+
+{% include "footer.html" %}

@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 from app import auth
-from app import riesgo
+from app import riesgo, servicios
 from app.main import app
 
 
@@ -426,3 +426,25 @@ def test_orientadora_no_ve_uso(cliente):
     ingresar(cliente, "orientadora", "Orienta2026!")
     r = cliente.get("/seguridad/uso/", follow_redirects=False)
     assert r.status_code == 303
+    
+# ---------- indicadores de asistencia (TS-55) ----------
+
+def test_docente_ve_asistencia_y_detalle_cuadra(cliente):
+    ingresar(cliente, "docente", "Docente2026!")
+    r = cliente.get("/asistencia/")
+    assert r.status_code == 200
+    m = re.search(r'data-grupo="([^"]+)" data-criticos="(\d+)"', r.text)
+    assert m
+    nombre, criticos = m.group(1), int(m.group(2))
+    detalle = cliente.get("/asistencia/", params={"grupo": nombre}).text
+    valores = [float(v) for v in re.findall(r'data-inasistencia="([\d.]+)"', detalle)]
+    assert valores
+    assert sum(1 for v in valores if v >= servicios.INASISTENCIA_CRITICA) == criticos
+
+
+def test_asistencia_grupo_inexistente(cliente):
+    ingresar(cliente, "docente", "Docente2026!")
+    r = cliente.get("/asistencia/", params={"grupo": "no-existe"})
+    assert r.status_code == 200
+    assert "El grupo no existe" in r.text
+    assert "data-inasistencia" not in r.text

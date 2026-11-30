@@ -16,6 +16,7 @@
     <a href="/dashboard" {% if ruta.startswith('/dashboard') %}aria-current="page"{% endif %}>Dashboard</a>
     <a href="/estudiantes/" {% if ruta.startswith('/estudiantes') %}aria-current="page"{% endif %}>Estudiantes</a>
     <a href="/seguimiento/alertas/" {% if ruta.startswith('/seguimiento/alertas') %}aria-current="page"{% endif %}>Alertas</a>
+    <a href="/asistencia/">Asistencia</a>
     {% if alertas_nuevas %}<a class="contador" href="/seguimiento/alertas/">{{ alertas_nuevas }}</a>{% endif %}
     <a href="/seguimiento/casos/" {% if ruta.startswith('/seguimiento/casos') %}aria-current="page"{% endif %}>Casos</a>
     {# Solo el admin ve el enlace a Usuarios #}

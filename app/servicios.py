@@ -383,3 +383,55 @@ def frecuencia_uso(con, dias: int = 30) -> dict:
         "total": sum(d["ingresos"] for d in por_dia),
         "con_uso": sum(1 for f in usuarios if f["ingresos"] > 0),
     }
+    
+    # ---------- indicadores de asistencia (TS-55) ----------
+
+INASISTENCIA_CRITICA = 20
+INASISTENCIA_OBSERVACION = 10
+
+
+def banda_asistencia(porcentaje) -> str:
+    if porcentaje >= INASISTENCIA_CRITICA:
+        return "Crítica"
+    if porcentaje >= INASISTENCIA_OBSERVACION:
+        return "En observación"
+    return "Normal"
+
+
+def indicadores_asistencia(con, grupo: str = "") -> dict:
+    grupos = con.execute(
+        """SELECT g.nombre, g.grado,
+                  COUNT(e.id) AS estudiantes,
+                  ROUND(AVG(e.porcentaje_inasistencia), 1) AS promedio,
+                  COALESCE(SUM(e.porcentaje_inasistencia >= ?), 0) AS criticos,
+                  COALESCE(SUM(e.porcentaje_inasistencia >= ? AND e.porcentaje_inasistencia < ?), 0) AS observacion
+           FROM grupos g
+           LEFT JOIN estudiantes e ON e.grupo_id = g.id AND e.estado = 'Activo'
+           GROUP BY g.id
+           ORDER BY g.grado, g.nombre""",
+        (INASISTENCIA_CRITICA, INASISTENCIA_OBSERVACION, INASISTENCIA_CRITICA),
+    ).fetchall()
+
+    grupo = grupo.strip()
+    existe = any(g["nombre"] == grupo for g in grupos)
+    detalle = []
+    if existe:
+        filas = con.execute(
+            """SELECT e.id, e.apellidos || ' ' || e.nombres AS estudiante,
+                      e.porcentaje_inasistencia AS inasistencia, e.nivel
+               FROM estudiantes e
+               JOIN grupos g ON g.id = e.grupo_id
+               WHERE g.nombre = ? AND e.estado = 'Activo'
+               ORDER BY e.porcentaje_inasistencia DESC, e.apellidos""",
+            (grupo,),
+        ).fetchall()
+        detalle = [{**dict(f), "banda": banda_asistencia(f["inasistencia"])} for f in filas]
+
+    return {
+        "grupos": [dict(g) for g in grupos],
+        "grupo": grupo,
+        "existe": existe,
+        "detalle": detalle,
+        "critica": INASISTENCIA_CRITICA,
+        "observacion": INASISTENCIA_OBSERVACION,
+    }
