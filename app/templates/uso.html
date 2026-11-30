@@ -1,0 +1,62 @@
+{% set titulo = "Frecuencia de uso" %}
+{% include "header.html" %}
+
+<h1>Frecuencia de uso</h1>
+
+<p>Periodo:
+  {% for p in periodos %}
+    {% if p == dias %}<strong>últimos {{ p }} días</strong>{% else %}<a href="?dias={{ p }}">últimos {{ p }} días</a>{% endif %}
+    {% if not loop.last %} · {% endif %}
+  {% endfor %}
+</p>
+
+<p>{{ total }} ingresos de {{ con_uso }} de {{ filas|length }} usuarios activos en el periodo.</p>
+
+<canvas id="graficaUso" height="90"></canvas>
+
+<h2>Ingresos por usuario</h2>
+<table>
+  <thead>
+    <tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Ingresos</th><th>Último ingreso</th></tr>
+  </thead>
+  <tbody>
+  {% for f in filas %}
+    <tr data-usuario="{{ f.usuario }}" data-ingresos="{{ f.ingresos }}">
+      <td>{{ f.usuario }}</td>
+      <td>{{ f.nombre }}</td>
+      <td>{{ f.rol }}</td>
+      <td>{{ f.ingresos }}</td>
+      <td>{{ f.ultimo | fecha or "Nunca" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Acciones más frecuentes</h2>
+{% if acciones %}
+<table>
+  <thead><tr><th>Acción</th><th>Veces</th></tr></thead>
+  <tbody>
+  {% for a in acciones %}
+    <tr><td>{{ a.accion }}</td><td>{{ a.veces }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No hubo acciones registradas en el periodo.</p>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const datos = {{ por_dia | tojson }};
+  new Chart(document.getElementById("graficaUso"), {
+    type: "bar",
+    data: {
+      labels: datos.map(d => d.dia.slice(5)),
+      datasets: [{ label: "Ingresos por día", data: datos.map(d => d.ingresos) }]
+    },
+    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+</script>
+
+{% include "footer.html" %}

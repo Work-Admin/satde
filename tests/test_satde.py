@@ -401,3 +401,28 @@ def test_docente_no_descarga_listado_critico(cliente):
     ingresar(cliente, "docente", "Docente2026!")
     r = cliente.get("/seguimiento/criticos.xlsx", follow_redirects=False)
     assert r.status_code == 303
+    
+# ---------- frecuencia de uso (TS-41) ----------
+
+def ingresos_de(cliente, usuario):
+    html = cliente.get("/seguridad/uso/").text
+    m = re.search(rf'data-usuario="{re.escape(usuario)}" data-ingresos="(\d+)"', html)
+    assert m, f"{usuario} no aparece en la tabla de uso"
+    return int(m.group(1))
+
+
+def test_uso_cuenta_ingresos(cliente):
+    ingresar(cliente, "admin", "Admin2026!")
+    antes = ingresos_de(cliente, "orientadora")
+    cliente.get("/logout/")
+    cliente.post("/login/", data={"usuario": "orientadora", "clave": "equivocada"})
+    ingresar(cliente, "orientadora", "Orienta2026!")
+    cliente.get("/logout/")
+    ingresar(cliente, "admin", "Admin2026!")
+    assert ingresos_de(cliente, "orientadora") == antes + 1
+
+
+def test_orientadora_no_ve_uso(cliente):
+    ingresar(cliente, "orientadora", "Orienta2026!")
+    r = cliente.get("/seguridad/uso/", follow_redirects=False)
+    assert r.status_code == 303

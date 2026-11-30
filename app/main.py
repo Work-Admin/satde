@@ -538,4 +538,11 @@ def intentos(request: Request, U=Depends(solo_admin), con=Depends(get_db)):
     filas = auth.resumen_intentos(con, horas=24)
     return render(request, "seguridad.html", U, con=con, filas=filas,
                   max_intentos=auth.MAX_INTENTOS, minutos=auth.MINUTOS_BLOQUEO)
+    
+@app.get("/seguridad/uso/", response_class=HTMLResponse, include_in_schema=False)
+def frecuencia_uso(request: Request, dias: int = 30, U=Depends(solo_admin), con=Depends(get_db)):
+    if dias not in servicios.PERIODOS_USO:
+        dias = 30
+    datos = servicios.frecuencia_uso(con, dias)
+    return render(request, "uso.html", U, con=con, dias=dias, periodos=servicios.PERIODOS_USO, **datos)
 

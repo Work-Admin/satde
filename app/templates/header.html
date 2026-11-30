@@ -22,6 +22,7 @@
     {% if usuario and usuario.rol == 'admin' %}
     <a href="/usuarios/" {% if titulo == "Usuarios" %}aria-current="page"{% endif %}>Usuarios</a>
     <a href="/seguridad/intentos/" {% if titulo == "Seguridad" %}aria-current="page"{% endif %}>Seguridad</a>
+    <a href="/seguridad/uso/">Uso</a>
     {% endif %}
     <a href="/docs">API</a>
   </nav>

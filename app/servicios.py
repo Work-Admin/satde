@@ -2,7 +2,7 @@
 from enum import Enum
 import io
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
@@ -329,3 +329,57 @@ def listado_criticos_xlsx(con) -> tuple[bytes, int]:
     with pd.ExcelWriter(salida, engine="openpyxl") as writer:
         df.to_excel(writer, index=False, sheet_name="Riesgo alto")
     return salida.getvalue(), len(df)
+
+# ---------- frecuencia de uso (TS-41) ----------
+
+PERIODOS_USO = (7, 30, 90)
+
+
+def frecuencia_uso(con, dias: int = 30) -> dict:
+    desde = f"-{dias - 1} days"
+
+    usuarios = con.execute(
+        """SELECT u.usuario, u.nombre, u.rol,
+                  (SELECT COUNT(*) FROM auditoria a
+                    WHERE a.usuario = u.usuario AND a.accion = 'Ingreso'
+                      AND date(a.fecha) >= date('now', 'localtime', ?)) AS ingresos,
+                  (SELECT MAX(a.fecha) FROM auditoria a
+                    WHERE a.usuario = u.usuario AND a.accion = 'Ingreso') AS ultimo
+           FROM usuarios u
+           WHERE u.activo = 1
+           ORDER BY ingresos DESC, u.nombre""",
+        (desde,),
+    ).fetchall()
+
+    filas_dia = con.execute(
+        """SELECT date(fecha) AS dia, COUNT(*) AS ingresos
+           FROM auditoria
+           WHERE accion = 'Ingreso' AND date(fecha) >= date('now', 'localtime', ?)
+           GROUP BY dia""",
+        (desde,),
+    ).fetchall()
+    conteo = {f["dia"]: f["ingresos"] for f in filas_dia}
+    hoy = date.today()
+    por_dia = []
+    for i in range(dias - 1, -1, -1):
+        dia = (hoy - timedelta(days=i)).isoformat()
+        por_dia.append({"dia": dia, "ingresos": conteo.get(dia, 0)})
+
+    acciones = con.execute(
+        """SELECT accion, COUNT(*) AS veces
+           FROM auditoria
+           WHERE date(fecha) >= date('now', 'localtime', ?)
+             AND accion NOT IN ('Ingreso', 'Ingreso fallido', 'Ingreso bloqueado')
+           GROUP BY accion
+           ORDER BY veces DESC
+           LIMIT 10""",
+        (desde,),
+    ).fetchall()
+
+    return {
+        "filas": [dict(f) for f in usuarios],
+        "por_dia": por_dia,
+        "acciones": [dict(a) for a in acciones],
+        "total": sum(d["ingresos"] for d in por_dia),
+        "con_uso": sum(1 for f in usuarios if f["ingresos"] > 0),
+    }
