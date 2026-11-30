@@ -1,18 +1,16 @@
-"""Lógica de negocio: recálculo del riesgo, alertas y validación de estudiantes."""
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-from reportlab.lib.pagesizes import letter
-from enum import Enum  # para la exportacion de la plantilla en diferentes formatos
-import sqlite3
+"""Lógica de negocio: recálculo del riesgo, alertas, validación, importación y exportación de estudiantes."""
+from enum import Enum
 import io
-import pandas as pd
+import sqlite3
 from datetime import date, datetime
+
+import pandas as pd
 
 from . import riesgo
 
 CAMPOS_BOOL = [c for c, _, _ in riesgo.FACTORES_CONTEXTO]
 ESTADOS = ("Activo", "Retirado", "Graduado")
+NIVELES = ("ALTO", "MEDIO", "BAJO")
 
 
 def recalcular(con: sqlite3.Connection, estudiante_id: int, hoy: date | None = None) -> dict:
@@ -174,7 +172,7 @@ def plantilla_csv() -> str:
 
 class TipoPlantilla(str, Enum):
     xlsx = "xlsx"
-    pdf = "PDF"
+    pdf = "pdf"
 
 
 def construir_filtros_estudiantes(q: str = "", nivel: str = "", grupo: str = ""):
@@ -191,7 +189,7 @@ def construir_filtros_estudiantes(q: str = "", nivel: str = "", grupo: str = "")
 
     # 2. Filtro por nivel
     nivel = (nivel or "").upper()
-    if nivel in ("ALTO", "MEDIO", "BAJO"):
+    if nivel in NIVELES:
         condiciones.append("e.nivel = ?")
         parametros.append(nivel)
     else:
@@ -218,7 +216,7 @@ def generar_plantilla_estudiantes(formato: TipoPlantilla, con, q, nivel, grupo):
     elif formato == TipoPlantilla.pdf:
         contenido = obtener_datos_pdf(con, where, parametros)
         media_type = "application/pdf"
-        ext = "PDF"
+        ext = "pdf"
 
     return contenido, media_type, ext
 
@@ -246,6 +244,11 @@ def obtener_datos_xlsx(con, where, parametros):
 
 
 def obtener_datos_pdf(con, where, parametros):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
     # Consulta SQL aplicando los mismos filtros activos
     query = f"""
         SELECT e.documento, e.nombres, e.apellidos, e.puntaje, e.nivel, g.nombre AS grupo
