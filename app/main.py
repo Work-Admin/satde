@@ -156,7 +156,7 @@ def dashboard(request: Request, u=Depends(usuario_actual), con=Depends(get_db)):
     
     
 #-------- estudiantes (paso 8)-------------------
-NIVELES = ("ALTO", "MEDIO", "BAJO")
+NIVELES = servicios.NIVELES
 POR_PAGINA = 20
 
 @app.get("/estudiantes/", response_class=HTMLResponse, include_in_schema=False)
@@ -169,7 +169,7 @@ def estudiantes(request: Request, q: str = "", nivel: str = "", grupo: str = "",
 
     # Obtener la lista única de grupos para el <datalist>
     grupos_disponibles = [
-        row[0] for row in con.execute("SELECT DISTINCT nombre FROM grupos ORDER BY nombre").fetchall()
+        row[0] for row in con.execute("SELECT nombre FROM grupos ORDER BY grado, nombre").fetchall()
     ]
 
     total = con.execute(
@@ -224,17 +224,17 @@ def plantilla(u=Depends(usuario_actual)):
                              headers={"Content-Disposition": "attachment; filename=plantilla_estudiantes.csv"})
 
 
-@app.get("/estudiantes/Exportar.{formato}", include_in_schema=False)
-def exportar_estudiantes(formato: servicios.TipoPlantilla,q: str = "",
-    nivel: str = "", grupo: str = "", u=Depends(usuario_actual), con=Depends(get_db)):
-    # Genera el archivo pasando también los filtros actuales
+@app.get("/estudiantes/exportar.{formato}", include_in_schema=False)
+def exportar_estudiantes(formato: servicios.TipoPlantilla, q: str = "", nivel: str = "", grupo: str = "",
+                         u=Depends(puede_editar), con=Depends(get_db)):
     contenido, media_type, ext = servicios.generar_plantilla_estudiantes(formato, con, q, nivel, grupo)
-
+    auditar(con, u["usuario"], "Exportó estudiantes",
+            f"formato={formato.value} q={q!r} nivel={nivel!r} grupo={grupo!r}")
+    con.commit()
     return Response(
         content=contenido,
         media_type=media_type,
-        headers={
-            "Content-Disposition": f"attachment; filename=estudiantes_filtrados_satde.{ext}"}
+        headers={"Content-Disposition": f"attachment; filename=estudiantes_satde.{ext}"},
     )
 
 

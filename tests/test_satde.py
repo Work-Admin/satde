@@ -304,3 +304,33 @@ def test_token_vencido_es_rechazado(cliente):
     vencido = auth.crear_token(2, minutos=-1)
     r = cliente.get("/api/dashboard/resumen", headers={"Authorization": f"Bearer {vencido}"})
     assert r.status_code == 401
+    
+# ---------- exportación de estudiantes (TS-19) y filtro por grupo (TS-37) ----------
+
+def test_exportar_excel(cliente):
+    ingresar(cliente, "orientadora", "Orienta2026!")
+    r = cliente.get("/estudiantes/exportar.xlsx")
+    assert r.status_code == 200
+    assert "spreadsheetml" in r.headers["content-type"]
+    assert r.content[:2] == b"PK"
+
+
+def test_exportar_pdf(cliente):
+    ingresar(cliente, "orientadora", "Orienta2026!")
+    r = cliente.get("/estudiantes/exportar.pdf")
+    assert r.status_code == 200
+    assert r.content[:4] == b"%PDF"
+
+
+def test_docente_no_exporta(cliente):
+    ingresar(cliente, "docente", "Docente2026!")
+    r = cliente.get("/estudiantes/exportar.xlsx", follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_filtro_por_grupo(cliente):
+    ingresar(cliente, "orientadora", "Orienta2026!")
+    r = cliente.get("/estudiantes/", params={"grupo": "6-A"})
+    assert r.status_code == 200
+    assert "<td>6-A</td>" in r.text
+    assert "<td>5-A</td>" not in r.text
