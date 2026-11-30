@@ -48,6 +48,22 @@ def intentos_fallidos(con: sqlite3.Connection, usuario: str) -> int:
 def esta_bloqueado(con: sqlite3.Connection, usuario: str) -> bool:
     return intentos_fallidos(con, usuario) >= MAX_INTENTOS
 
+def resumen_intentos(con: sqlite3.Connection, horas: int = 24) -> list[dict]:
+    filas = con.execute(
+        """SELECT a.usuario,
+                  SUM(a.accion = 'Ingreso fallido') AS fallidos,
+                  SUM(a.accion = 'Ingreso bloqueado') AS bloqueos,
+                  MAX(a.fecha) AS ultimo,
+                  (u.id IS NOT NULL) AS existe
+           FROM auditoria a
+           LEFT JOIN usuarios u ON u.usuario = a.usuario
+           WHERE a.accion IN ('Ingreso fallido', 'Ingreso bloqueado')
+             AND a.fecha >= datetime('now', 'localtime', ?)
+           GROUP BY a.usuario
+           ORDER BY ultimo DESC""",
+        (f"-{horas} hours",),
+    ).fetchall()
+    return [{**dict(f), "bloqueado": esta_bloqueado(con, f["usuario"])} for f in filas]
 
 CLAVE_JWT = os.environ.get("SATDE_JWT_SECRET", secrets.token_hex(32))
 ALGORITMO_JWT = "HS256"

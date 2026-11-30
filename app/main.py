@@ -121,7 +121,7 @@ def logout(request: Request):
     return ir("/login/")
 
 
-# ---------- dashboard (Paso 7) ----------
+# -- dashboard ----
 @app.get("/dashboard", response_class=HTMLResponse, include_in_schema=False)
 def dashboard(request: Request, u=Depends(usuario_actual), con=Depends(get_db)):
     activos = "estado = 'Activo'"
@@ -155,10 +155,17 @@ def dashboard(request: Request, u=Depends(usuario_actual), con=Depends(get_db)):
         factores.append((etiqueta, n))
     factores = sorted(factores, key=lambda x: -x[1])[:6]
     max_factor = max((f[1] for f in factores), default=1) or 1
+    fallidos_24h = 0
+    if u["rol"] == "admin":
+        fallidos_24h = con.execute(
+            """SELECT COUNT(*) FROM auditoria
+               WHERE accion = 'Ingreso fallido' AND fecha >= datetime('now', 'localtime', '-24 hours')"""
+        ).fetchone()[0]
 
     return render(request, "dashboard.html", u, con=con, total=total, niveles=niveles,
                   casos_abiertos=casos_abiertos, retencion=retencion, por_grado=por_grado,
-                  max_grado=max_grado, factores=factores, max_factor=max_factor)
+                  max_grado=max_grado, factores=factores, max_factor=max_factor,
+                  fallidos_24h=fallidos_24h)
     
     
 #-------- estudiantes (paso 8)-------------------
@@ -513,3 +520,11 @@ def usuario_estado(request: Request, uid: int, U=Depends(solo_admin), con=Depend
     con.commit()
     flash(request, f"{accion}: {fila['usuario']}.")
     return ir("/usuarios/")
+
+# seguridad: intentos fallidos 
+@app.get("/seguridad/intentos/", response_class=HTMLResponse, include_in_schema=False)
+def intentos(request: Request, U=Depends(solo_admin), con=Depends(get_db)):
+    filas = auth.resumen_intentos(con, horas=24)
+    return render(request, "seguridad.html", U, con=con, filas=filas,
+                  max_intentos=auth.MAX_INTENTOS, minutos=auth.MINUTOS_BLOQUEO)
+

@@ -1,0 +1,30 @@
+{% set titulo = "Seguridad" %}
+{% include "header.html" %}
+
+<h1>Intentos fallidos de acceso</h1>
+<p class="sub">Últimas 24 horas. Tras {{ max_intentos }} intentos fallidos el usuario queda bloqueado {{ minutos }} minutos.</p>
+
+<div class="tabla-envoltura">
+  <table>
+    <thead>
+      <tr><th>Usuario escrito</th><th>¿Existe?</th><th class="num">Fallidos</th>
+          <th class="num">Bloqueos</th><th>Último intento</th><th>Estado</th></tr>
+    </thead>
+    <tbody>
+      {% for f in filas %}
+      <tr>
+        <td>{{ f.usuario }}</td>
+        <td>{% if f.existe %}Sí{% else %}No{% endif %}</td>
+        <td class="num">{{ f.fallidos }}</td>
+        <td class="num">{{ f.bloqueos }}</td>
+        <td>{{ f.ultimo }}</td>
+        <td>{% if f.bloqueado %}<span class="nivel ALTO">Bloqueado</span>{% else %}Activo{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6">No hubo intentos fallidos en las últimas 24 horas.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% include "footer.html" %}

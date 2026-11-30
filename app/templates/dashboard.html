@@ -3,6 +3,12 @@
 
 <h1>Dashboard</h1>
 <p class="sub">Estado de riesgo de los estudiantes activos de la institución.</p>
+{% if fallidos_24h %}
+<p class="aviso error">
+  {{ fallidos_24h }} intento(s) fallido(s) de acceso en las últimas 24 horas ·
+  <a href="/seguridad/intentos/">Ver detalle</a>
+</p>
+{% endif %}
 
 <section class="rejilla kpis">
   <div class="caja kpi">

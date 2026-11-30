@@ -360,3 +360,23 @@ def test_ingreso_correcto_reinicia_contador(cliente):
         ingresar(cliente, "prueba.reinicio", "clave-equivocada")
     r = ingresar(cliente, "prueba.reinicio", "Clave2026!")
     assert r.url.path == "/dashboard"
+    
+def test_admin_ve_intentos_fallidos(cliente):
+    ingresar(cliente, "usuario.inventado", "cualquier-cosa")
+    ingresar(cliente, "admin", "Admin2026!")
+    r = cliente.get("/seguridad/intentos/")
+    assert r.status_code == 200
+    assert "<td>usuario.inventado</td>" in r.text
+
+
+def test_dashboard_admin_avisa_intentos(cliente):
+    ingresar(cliente, "otro.inventado", "cualquier-cosa")
+    r = ingresar(cliente, "admin", "Admin2026!")
+    assert "intento(s) fallido(s)" in r.text
+    assert "/seguridad/intentos/" in r.text
+
+
+def test_orientadora_no_ve_seguridad(cliente):
+    ingresar(cliente, "orientadora", "Orienta2026!")
+    r = cliente.get("/seguridad/intentos/", follow_redirects=False)
+    assert r.status_code == 303
