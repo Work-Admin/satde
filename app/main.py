@@ -57,10 +57,11 @@ def flash(request: Request, texto: str, tipo: str = "ok") -> None:
 def render(request: Request, plantilla: str, usuario: dict | None = None, **ctx):
     con = ctx.pop("con", None)
     nuevas = con.execute("SELECT COUNT(*) FROM alertas WHERE estado = 'Nueva'").fetchone()[0] if con else 0
+    periodo = servicios.periodo_activo(con) if con else None
     mensajes = request.session.pop("flash", [])
     return templates.TemplateResponse(
         request, plantilla,
-        {"usuario": usuario, "mensajes": mensajes, "alertas_nuevas": nuevas, **ctx},
+        {"usuario": usuario, "mensajes": mensajes, "alertas_nuevas": nuevas, "periodo": periodo, **ctx},
     )
 
 
@@ -550,3 +551,40 @@ def frecuencia_uso(request: Request, dias: int = 30, U=Depends(solo_admin), con=
 def asistencia(request: Request, grupo: str = "", u=Depends(usuario_actual), con=Depends(get_db)):
     datos = servicios.indicadores_asistencia(con, grupo)
     return render(request, "asistencia.html", u, con=con, **datos)
+
+# ---------- periodos académicos (TS-53) ----------
+
+@app.get("/periodos/", response_class=HTMLResponse, include_in_schema=False)
+def periodos(request: Request, U=Depends(solo_admin), con=Depends(get_db)):
+    filas = con.execute("SELECT * FROM periodos ORDER BY fecha_inicio DESC").fetchall()
+    return render(request, "periodos.html", U, con=con, filas=filas, datos={})
+
+
+@app.post("/periodos/nuevo/", include_in_schema=False)
+def periodo_nuevo(request: Request, nombre: str = Form(""), fecha_inicio: str = Form(""),
+                  fecha_fin: str = Form(""), U=Depends(solo_admin), con=Depends(get_db)):
+    nombre = nombre.strip()
+    error = servicios.validar_periodo(con, nombre, fecha_inicio, fecha_fin)
+    if error:
+        filas = con.execute("SELECT * FROM periodos ORDER BY fecha_inicio DESC").fetchall()
+        datos = {"nombre": nombre, "fecha_inicio": fecha_inicio, "fecha_fin": fecha_fin}
+        return render(request, "periodos.html", U, con=con, filas=filas, datos=datos, error=error)
+    con.execute("INSERT INTO periodos (nombre, fecha_inicio, fecha_fin) VALUES (?, ?, ?)",
+                (nombre, fecha_inicio, fecha_fin))
+    auditar(con, U["usuario"], "Creó periodo", f"{nombre}: {fecha_inicio} a {fecha_fin}")
+    con.commit()
+    flash(request, f"Periodo {nombre} creado.")
+    return ir("/periodos/")
+
+
+@app.post("/periodos/{pid}/activar/", include_in_schema=False)
+def periodo_activar(request: Request, pid: int, U=Depends(solo_admin), con=Depends(get_db)):
+    fila = con.execute("SELECT nombre FROM periodos WHERE id = ?", (pid,)).fetchone()
+    if not fila:
+        flash(request, "El periodo no existe.", "error")
+        return ir("/periodos/")
+    servicios.activar_periodo(con, pid)
+    auditar(con, U["usuario"], "Activó periodo", fila["nombre"])
+    con.commit()
+    flash(request, f"{fila['nombre']} es ahora el periodo activo.")
+    return ir("/periodos/")

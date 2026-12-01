@@ -1,0 +1,46 @@
+{% set titulo = "Periodos académicos" %}
+{% include "header.html" %}
+
+<h1>Periodos académicos</h1>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<table>
+  <thead><tr><th>Periodo</th><th>Inicio</th><th>Fin</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for p in filas %}
+    <tr data-periodo="{{ p.nombre }}" data-id="{{ p.id }}" data-activo="{{ p.activo }}">
+      <td>{{ p.nombre }}</td>
+      <td>{{ p.fecha_inicio | fecha }}</td>
+      <td>{{ p.fecha_fin | fecha }}</td>
+      <td>
+        {% if p.activo %}
+          <strong>Activo</strong>
+        {% else %}
+          <form method="post" action="/periodos/{{ p.id }}/activar/" style="display:inline">
+            <button class="boton">Marcar como activo</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4">No hay periodos registrados.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Nuevo periodo</h2>
+<form method="post" action="/periodos/nuevo/">
+  <label>Nombre
+    <input name="nombre" value="{{ datos.nombre or '' }}" placeholder="2027 - Periodo 1" required>
+  </label>
+  <label>Fecha de inicio
+    <input type="date" name="fecha_inicio" value="{{ datos.fecha_inicio or '' }}" required>
+  </label>
+  <label>Fecha de fin
+    <input type="date" name="fecha_fin" value="{{ datos.fecha_fin or '' }}" required>
+  </label>
+  <button class="boton principal">Guardar periodo</button>
+</form>
+
+{% include "footer.html" %}

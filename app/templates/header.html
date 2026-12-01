@@ -22,6 +22,7 @@
     {# Solo el admin ve el enlace a Usuarios #}
     {% if usuario and usuario.rol == 'admin' %}
     <a href="/usuarios/" {% if titulo == "Usuarios" %}aria-current="page"{% endif %}>Usuarios</a>
+    <a href="/periodos/">Periodos</a>
     <a href="/seguridad/intentos/" {% if titulo == "Seguridad" %}aria-current="page"{% endif %}>Seguridad</a>
     <a href="/seguridad/uso/">Uso</a>
     {% endif %}
@@ -29,6 +30,7 @@
   </nav>
   <div class="quien">
     <span>{{ usuario.nombre }} ({{ usuario.rol }})</span>
+    {% if periodo %}<span>Periodo: {{ periodo.nombre }}</span>{% endif %}
     <a class="boton" href="/logout/">Salir</a>
   </div>
 </header>

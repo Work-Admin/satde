@@ -438,3 +438,34 @@ def indicadores_asistencia(con, grupo: str = "") -> dict:
         "critica": INASISTENCIA_CRITICA,
         "observacion": INASISTENCIA_OBSERVACION,
     }
+    
+    # ---------- periodos académicos (TS-53) ----------
+
+def periodo_activo(con):
+    return con.execute("SELECT * FROM periodos WHERE activo = 1").fetchone()
+
+
+def validar_periodo(con, nombre: str, inicio: str, fin: str) -> str | None:
+    if not nombre:
+        return "El nombre del periodo es obligatorio."
+    try:
+        d_inicio = date.fromisoformat(inicio)
+        d_fin = date.fromisoformat(fin)
+    except ValueError:
+        return "Escriba fechas válidas."
+    if d_inicio >= d_fin:
+        return "La fecha de inicio debe ser anterior a la fecha de fin."
+    if con.execute("SELECT 1 FROM periodos WHERE nombre = ?", (nombre,)).fetchone():
+        return "Ya existe un periodo con ese nombre."
+    cruce = con.execute(
+        "SELECT nombre FROM periodos WHERE fecha_inicio <= ? AND fecha_fin >= ?",
+        (fin, inicio),
+    ).fetchone()
+    if cruce:
+        return f"Las fechas se cruzan con el periodo {cruce['nombre']}."
+    return None
+
+
+def activar_periodo(con, periodo_id: int) -> None:
+    con.execute("UPDATE periodos SET activo = 0 WHERE activo = 1")
+    con.execute("UPDATE periodos SET activo = 1 WHERE id = ?", (periodo_id,))

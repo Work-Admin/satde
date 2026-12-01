@@ -448,3 +448,30 @@ def test_asistencia_grupo_inexistente(cliente):
     assert r.status_code == 200
     assert "El grupo no existe" in r.text
     assert "data-inasistencia" not in r.text
+    
+# ---------- periodos académicos (TS-53) ----------
+
+def test_admin_crea_periodo(cliente):
+    ingresar(cliente, "admin", "Admin2026!")
+    r = cliente.post("/periodos/nuevo/", data={
+        "nombre": "2027 - Periodo 1", "fecha_inicio": "2027-01-25", "fecha_fin": "2027-04-02"})
+    assert r.status_code == 200
+    assert 'data-periodo="2027 - Periodo 1"' in r.text
+
+
+def test_periodo_que_se_cruza_es_rechazado(cliente):
+    ingresar(cliente, "admin", "Admin2026!")
+    r = cliente.post("/periodos/nuevo/", data={
+        "nombre": "Cruzado", "fecha_inicio": "2026-10-01", "fecha_fin": "2026-12-15"})
+    assert "se cruzan con el periodo 2026 - Periodo 4" in r.text
+    assert 'data-periodo="Cruzado"' not in r.text
+
+
+def test_activar_periodo_deja_solo_uno(cliente):
+    ingresar(cliente, "admin", "Admin2026!")
+    html = cliente.post("/periodos/nuevo/", data={
+        "nombre": "2027 - Periodo 2", "fecha_inicio": "2027-04-12", "fecha_fin": "2027-06-18"}).text
+    pid = re.search(r'data-periodo="2027 - Periodo 2" data-id="(\d+)"', html).group(1)
+    html = cliente.post(f"/periodos/{pid}/activar/").text
+    assert re.findall(r'data-id="(\d+)" data-activo="1"', html) == [pid]
+    assert "Periodo: 2027 - Periodo 2" in html

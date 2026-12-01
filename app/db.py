@@ -81,6 +81,17 @@ CREATE TABLE IF NOT EXISTS auditoria (
     accion TEXT NOT NULL,
     detalle TEXT DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS periodos (
+    id INTEGER PRIMARY KEY,
+    nombre TEXT UNIQUE NOT NULL,
+    fecha_inicio TEXT NOT NULL,
+    fecha_fin TEXT NOT NULL,
+    activo INTEGER NOT NULL DEFAULT 0,
+    CHECK (fecha_inicio < fecha_fin)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS un_solo_periodo_activo ON periodos(activo) WHERE activo = 1;
 """
 
 

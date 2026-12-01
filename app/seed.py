@@ -19,6 +19,12 @@ NOMBRES = ["Sara", "Tomás", "Valentina", "Nicolás", "Mariana", "Samuel", "Isab
 APELLIDOS = ["Díaz", "Ramírez", "Martínez", "Moreno", "Rojas", "Ortiz", "Gómez", "Castro", "Torres",
              "Mejía", "López", "Suárez", "Vargas", "Ospina", "Restrepo", "Cárdenas", "Rodríguez",
              "Quintero", "Pérez", "Herrera", "Jiménez", "Mendoza", "Pacheco", "Navarro"]
+PERIODOS_DEMO = [
+    ("2026 - Periodo 1", "2026-01-26", "2026-04-03"),
+    ("2026 - Periodo 2", "2026-04-13", "2026-06-19"),
+    ("2026 - Periodo 3", "2026-07-06", "2026-09-11"),
+    ("2026 - Periodo 4", "2026-09-14", "2026-11-27"),
+]
 
 
 def _fecha_para_grado(rnd: random.Random, grado: int, extra: int = 0) -> str:
@@ -89,7 +95,15 @@ def poblar(con, cantidad: int = 120) -> None:
                     (cur.lastrowid, (date.today() - timedelta(days=dias)).isoformat(), tipo, desc, orient))
     db.auditar(con, "sistema", "Carga de datos de demostración", f"{cantidad} estudiantes simulados")
     con.commit()
-
+    
+def asegurar_periodos(con) -> None:
+    if con.execute("SELECT 1 FROM periodos LIMIT 1").fetchone():
+        return
+    for nombre, inicio, fin in PERIODOS_DEMO:
+        con.execute("INSERT INTO periodos (nombre, fecha_inicio, fecha_fin) VALUES (?, ?, ?)",
+                    (nombre, inicio, fin))
+    con.execute("UPDATE periodos SET activo = 1 WHERE nombre = ?", (PERIODOS_DEMO[-1][0],))
+    con.commit()
 
 def inicializar(reset: bool = False) -> None:
     if reset and db.DB_PATH.exists():
@@ -98,6 +112,7 @@ def inicializar(reset: bool = False) -> None:
     db.crear_esquema(con)
     if not con.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
         poblar(con)
+    asegurar_periodos(con)
     con.close()
 
 
